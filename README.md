@@ -1,7 +1,7 @@
 # 🐑 paddock
 
 [![ci](https://github.com/neyham/herdr-paddock/actions/workflows/ci.yml/badge.svg)](https://github.com/neyham/herdr-paddock/actions/workflows/ci.yml)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![license: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue.svg)](LICENSE)
 
 **A card-wall feed for your herd.** Paddock turns your [herdr](https://herdr.dev)
 agents into a xiaohongshu-style waterfall of cards — glance over everyone,
@@ -162,4 +162,4 @@ or cursor tricks into your SSH session.
 
 ## License
 
-[MIT](LICENSE)
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE) covers project code and documentation owned by neyham. Prior MIT grants and third-party terms remain in effect.
