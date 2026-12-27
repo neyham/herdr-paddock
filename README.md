@@ -61,7 +61,16 @@ Or as a herdr plugin (opens as a popup over your herdr session). Also listed on 
 herdr plugin install neyham/herdr-paddock
 ```
 
-Requires herdr ≥ 0.7.4 running on the same machine (tested with 0.9), and Go ≥ 1.24 to build.
+Requires Go ≥ 1.24 to build. Paddock respects `HERDR_BIN_PATH` first, then
+looks for `herdr` (≥ 0.7.4), `hc` or `herdr-core` on PATH. To select Core
+explicitly use `HERDR_BIN_PATH="$(command -v hc)" paddock`.
+
+Press **b** for blocked agents, **d** for completed work, **a** for all.
+Core uses the local server's terminal list and preserves machine-qualified
+addresses. Press **o** to show the attach command. Quick replies recheck
+the live foreground agent and require an idle or working state. Open
+dialogs and completed terminals directly with `hc attach`. Paddock keeps
+your draft if the agent changes or delivery fails.
 
 ### Try it without herdr
 

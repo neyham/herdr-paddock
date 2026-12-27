@@ -53,7 +53,11 @@ func renderGlance(m Model, w, h int) []string {
 	}
 	feed := feedTabs(m)
 	if len(feed) == 0 {
-		inner := append(sheepArt(), "", stDim.Render(" the flock is quiet"))
+		note := " the flock is quiet"
+		if m.filter != "" {
+			note = " no " + m.filter + " · a all"
+		}
+		inner := append(sheepArt(), "", stDim.Render(note))
 		ch := min(h, len(inner)+2)
 		return clip(cardPanel("🐑", stDim.Render("zzz"), inner, w, ch, statusEdge("idle", true, true)), h)
 	}
@@ -765,6 +769,7 @@ func renderHelp(w, h int) []string {
 		stWool.Render("🐑") + "  " + stBrand.Render("PADDOCK") + stDim.Render("  glance over the flock"),
 		"",
 		"  " + stKey.Render("↑↓←→") + " move (hjkl)   " + stKey.Render("pgup/pgdn") + " page the feed",
+		"  " + stKey.Render("b/d/a") + " blocked / done / all",
 		"  " + stKey.Render("enter") + " zoom   " + stKey.Render("o") + " jump to herdr   " + stKey.Render("i") + " quick reply",
 		"  " + stDim.Render("zoomed: j/k next post · i reply · pgup/pgdn scroll · esc back"),
 		"",
@@ -783,7 +788,17 @@ func renderHelp(w, h int) []string {
 // ---------------------------------------------------------------- shared bits
 
 func feedTabs(m Model) []model.TabRow {
-	return model.FeedTabs(m.snap.Tabs, m.selfTab, m.selfPane, m.seen)
+	feed := model.FeedTabs(m.snap.Tabs, m.selfTab, m.selfPane, m.seen)
+	if m.filter == "" {
+		return feed
+	}
+	filtered := feed[:0]
+	for _, row := range feed {
+		if row.Status == m.filter {
+			filtered = append(filtered, row)
+		}
+	}
+	return filtered
 }
 
 // clipTranscript cleans raw terminal text and keeps the tail, whole
@@ -1004,6 +1019,9 @@ func flockBar(tabs []model.TabRow, maxCells int) string {
 
 func statusLine(m Model, w int) string {
 	left := " " + stWool.Render("🐑") + " " + stBrand.Render("paddock")
+	if m.filter != "" {
+		left += " " + stKey.Render(m.filter)
+	}
 	if n := len(feedTabs(m)); n > 0 {
 		left += " " + stDim.Render(fmt.Sprintf("%d", n))
 	}
@@ -1030,7 +1048,11 @@ func statusLine(m Model, w int) string {
 		if strings.Contains(m.actionNote, "failed") {
 			sty = stErr
 		}
-		bits = append(bits, bit{sty.Render(layout.Truncate(m.actionNote, max(8, w/3))), 2})
+		limit := max(8, w/3)
+		if strings.HasPrefix(m.actionNote, "hc attach ") {
+			limit = max(16, w/2)
+		}
+		bits = append(bits, bit{sty.Render(layout.Truncate(m.actionNote, limit)), 2})
 	}
 	nBlock := model.CountStatus(m.snap.Tabs, "blocked")
 	nWork := model.CountStatus(m.snap.Tabs, "working")

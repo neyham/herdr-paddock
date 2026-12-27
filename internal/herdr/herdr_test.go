@@ -27,6 +27,18 @@ func TestMain(m *testing.M) {
 	}
 	call := strings.Join(args[:min(2, len(args))], " ")
 	switch {
+	case call == "connect":
+		var request struct{ Method string }
+		if json.NewDecoder(os.Stdin).Decode(&request) != nil || request.Method != "terminal.list" {
+			os.Exit(2)
+		}
+		fmt.Printf("{\"id\":1,\"result\":{\"terminals\":[%s]}}\n", os.Getenv("FAKE_CORE_TERMINAL"))
+	case call == "get box/t7":
+		fmt.Println(os.Getenv("FAKE_CORE_TERMINAL"))
+	case call == "read box/t7":
+		fmt.Print("\x1b[32mok\x1b[0m")
+	case call == "send --if":
+		fmt.Println("{}")
 	case call == "api snapshot":
 		raw, err := os.ReadFile(os.Getenv("PADDOCK_FAKE_SNAPSHOT"))
 		if err != nil {
@@ -232,5 +244,53 @@ func TestListLive(t *testing.T) {
 	}
 	if !foundID {
 		t.Fatal("no tab ids")
+	}
+}
+
+func TestCoreSnapshotAndGuardedReply(t *testing.T) {
+	binary, calls := fakeHerdr(t)
+	hc := filepath.Join(t.TempDir(), "hc")
+	if err := os.Symlink(binary, hc); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HERDR_BIN_PATH", hc)
+	const agent = `{"address":"box/t7","foreground":{"pid":123},"created_ms":12345,"state":"live","status":{"app":"codex","state":"idle"},"labels":{"where":"work / tests"}}`
+	t.Setenv("FAKE_CORE_TERMINAL", agent)
+	rows, n, err := List(Binary())
+	if err != nil || n != 1 || len(rows) != 1 || rows[0].WSLabel != "box / work" || rows[0].TabLabel != "tests" {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	id := rows[0].PaneID
+	if text, err := ReadRecent(hc, id, 5); err != nil || text != "ok" {
+		t.Fatalf("%q %v", text, err)
+	}
+	if err := Prompt(hc, id, "--force"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); len(got) != 4 || !reflect.DeepEqual(got[3], []string{"send", "--if", "idle", "--", "box/t7", "--force"}) {
+		t.Fatal(got)
+	}
+	for _, changed := range []string{
+		strings.Replace(agent, "idle", "blocked", 1), strings.Replace(agent, "12345", "54321", 1),
+		strings.Replace(agent, "123", "321", 1), strings.Replace(agent, "codex", "other", 1),
+	} {
+		t.Setenv("FAKE_CORE_TERMINAL", changed)
+		if Prompt(hc, id, "yes") == nil {
+			t.Fatal("unsafe delivery")
+		}
+	}
+	if got := calls(); len(got) != 8 {
+		t.Fatal(got)
+	}
+}
+
+func TestCoreSkipsShellsAndRejectsPartialResponses(t *testing.T) {
+	raw := []byte(`{"id":1,"result":{"terminals":[{"address":"t3","state":"live"},{"address":"t4","state":"live","status":{"app":"codex","state":"error"}},{"address":"-bad","state":"live","status":{"app":"codex","state":"idle"}}]}}`)
+	rows, _, err := coreRows(raw)
+	if err != nil || len(rows) != 1 || rows[0].Status != "blocked" {
+		t.Fatal(rows, err)
+	}
+	if _, _, err := coreRows([]byte("{}")); err == nil {
+		t.Fatal("invalid snapshot accepted")
 	}
 }

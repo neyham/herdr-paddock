@@ -54,7 +54,10 @@ type agent struct {
 
 func List(bin string) ([]model.TabRow, int, error) {
 	if bin == "" {
-		bin = "herdr"
+		bin = Binary()
+	}
+	if IsCore(bin) {
+		return coreList(bin)
 	}
 	raw, err := run(bin, 2*time.Second, "api", "snapshot")
 	if err != nil {
@@ -119,7 +122,10 @@ func snapshotRows(s snapshot) ([]model.TabRow, int) {
 
 func Focus(bin, workspaceID, tabID, paneID string) error {
 	if bin == "" {
-		bin = "herdr"
+		bin = Binary()
+	}
+	if IsCore(bin) {
+		return fmt.Errorf("use hc attach %s", Address(paneID))
 	}
 	if tabID == "" && paneID == "" {
 		return fmt.Errorf("no tab")
@@ -140,13 +146,24 @@ func Focus(bin, workspaceID, tabID, paneID string) error {
 
 func ReadRecent(bin, target string, lines int) (string, error) {
 	if bin == "" {
-		bin = "herdr"
+		bin = Binary()
 	}
 	if target == "" {
 		return "", fmt.Errorf("no pane")
 	}
 	if lines <= 0 {
 		lines = 40
+	}
+	if IsCore(bin) {
+		addr := Address(target)
+		if addr == "" {
+			return "", fmt.Errorf("invalid Core address")
+		}
+		out, err := run(bin, 3*time.Second, "read", addr, "--lines", fmt.Sprintf("%d", lines))
+		if err != nil {
+			return "", err
+		}
+		return Sanitize(string(out)), nil
 	}
 	out, err := run(bin, 3*time.Second, "agent", "read", target, "--source", "recent-unwrapped", "--lines", fmt.Sprintf("%d", lines), "--format", "text")
 	if err != nil {
@@ -189,13 +206,16 @@ func ReadMany(bin string, targets []string, lines int) map[string]string {
 
 func Prompt(bin, target, text string) error {
 	if bin == "" {
-		bin = "herdr"
+		bin = Binary()
 	}
 	if target == "" {
 		return fmt.Errorf("no pane")
 	}
 	if strings.TrimSpace(text) == "" {
 		return fmt.Errorf("empty")
+	}
+	if IsCore(bin) {
+		return corePrompt(bin, target, text)
 	}
 	_, err := run(bin, 8*time.Second, "agent", "prompt", target, text)
 	var apiErr *Error

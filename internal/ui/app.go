@@ -36,6 +36,7 @@ type Model struct {
 	selID         string // glance selection, by pane id so siblings stay distinct
 	quitConfirm   bool
 	showHelp      bool
+	filter        string
 	snap          model.Snapshot
 	bin           string
 	input         textinput.Model
@@ -121,12 +122,7 @@ func New() Model {
 	ti.Cursor.Style = stSel
 	ti.CharLimit = 4000
 	ti.Width = 48
-	// Inside a herdr plugin invocation, HERDR_BIN_PATH points at the running
-	// herdr binary; standalone runs fall back to PATH lookup.
-	bin := os.Getenv("HERDR_BIN_PATH")
-	if bin == "" {
-		bin = "herdr"
-	}
+	bin := herdr.Binary()
 	return Model{
 		width:       80,
 		height:      24,
@@ -341,6 +337,15 @@ func (m Model) handleBrowseKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "?":
 		m.showHelp = true
 		return m, nil
+	case "b", "d", "a":
+		next := map[string]string{"b": "blocked", "d": "done"}[msg.String()]
+		if next == m.filter {
+			next = ""
+		}
+		m.filter = next
+		m.actionNote = ""
+		m.fixSelection()
+		return m.refreshFeed(false)
 	case "esc":
 		m.actionNote = ""
 		return m, nil
@@ -1056,6 +1061,9 @@ func fetchHerdr(bin string) tea.Cmd {
 
 func jumpTab(bin string, row model.TabRow) tea.Cmd {
 	return func() tea.Msg {
+		if herdr.IsCore(bin) {
+			return focusMsg{ok: "hc attach " + herdr.Address(row.PaneID)}
+		}
 		err := herdr.Focus(bin, row.WorkspaceID, row.TabID, row.PaneID)
 		if err != nil {
 			return focusMsg{err: err}

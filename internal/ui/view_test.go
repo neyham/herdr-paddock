@@ -1024,3 +1024,18 @@ func TestPetWidgetChromeGated(t *testing.T) {
 		}
 	}
 }
+
+func TestInboxFilters(t *testing.T) {
+	m := sampleModel(90, 24)
+	m.snap.Tabs = append(m.snap.Tabs, model.TabRow{PaneID: "p4", Agent: "codex", Status: "done"})
+	for _, step := range []struct {
+		key, pane string
+		count     int
+	}{{"b", "p2", 1}, {"d", "p4", 1}, {"a", "", 3}} {
+		next, _ := m.handleKey(keyMsg(step.key))
+		m = next.(Model)
+		if rows := feedTabs(m); len(rows) != step.count || (step.pane != "" && rows[0].PaneID != step.pane) {
+			t.Fatal(rows)
+		}
+	}
+}
